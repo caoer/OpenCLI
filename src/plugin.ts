@@ -12,7 +12,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { PLUGINS_DIR } from './discovery.js';
+import { PLUGINS_DIR, USER_OPENCLI_DIR } from './discovery.js';
 import { getErrorMessage, PluginError } from './errors.js';
 import { log } from './logger.js';
 import { isRecord } from './utils.js';
@@ -34,12 +34,12 @@ function getHomeDir(): string {
 
 /** Path to the lock file that tracks installed plugin versions. */
 export function getLockFilePath(): string {
-  return path.join(getHomeDir(), '.opencli', 'plugins.lock.json');
+  return path.join(USER_OPENCLI_DIR, 'plugins.lock.json');
 }
 
-/** Monorepo clones directory: ~/.opencli/monorepos/ */
+/** Monorepo clones directory: $OPENCLI_HOME/monorepos/ */
 export function getMonoreposDir(): string {
-  return path.join(getHomeDir(), '.opencli', 'monorepos');
+  return path.join(USER_OPENCLI_DIR, 'monorepos');
 }
 
 export type PluginSourceRecord =

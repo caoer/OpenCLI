@@ -26,8 +26,7 @@ export interface ExternalCliConfig {
 }
 
 function getUserRegistryPath(): string {
-  const home = os.homedir();
-  return path.join(home, '.opencli', 'external-clis.yaml');
+  return path.join(process.env.OPENCLI_HOME || path.join(os.homedir(), '.opencli'), 'external-clis.yaml');
 }
 
 let _cachedExternalClis: ExternalCliConfig[] | null = null;

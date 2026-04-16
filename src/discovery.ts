@@ -18,11 +18,11 @@ import { log } from './logger.js';
 import type { ManifestEntry } from './build-manifest.js';
 import { findPackageRoot, getCliManifestPath } from './package-paths.js';
 
-/** User runtime directory: ~/.opencli */
-export const USER_OPENCLI_DIR = path.join(os.homedir(), '.opencli');
-/** User CLIs directory: ~/.opencli/clis */
+/** User runtime directory: $OPENCLI_HOME or ~/.opencli */
+export const USER_OPENCLI_DIR = process.env.OPENCLI_HOME || path.join(os.homedir(), '.opencli');
+/** User CLIs directory: $OPENCLI_HOME/clis */
 export const USER_CLIS_DIR = path.join(USER_OPENCLI_DIR, 'clis');
-/** Plugins directory: ~/.opencli/plugins/ */
+/** Plugins directory: $OPENCLI_HOME/plugins/ */
 export const PLUGINS_DIR = path.join(USER_OPENCLI_DIR, 'plugins');
 /** Matches files that register commands via cli() or lifecycle hooks */
 const PLUGIN_MODULE_PATTERN = /\b(?:cli|onStartup|onBeforeExecute|onAfterExecute)\s*\(/;

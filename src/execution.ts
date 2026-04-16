@@ -28,7 +28,7 @@ import { probeCDP, resolveElectronEndpoint } from './launcher.js';
 const _loadedModules = new Map<string, Promise<void>>();
 /** Track mtime of loaded user adapter files for hot-reload in daemon mode. */
 const _moduleMtimes = new Map<string, number>();
-const _userClisDir = `${os.homedir()}/.opencli/clis/`;
+const _userClisDir = `${process.env.OPENCLI_HOME || `${os.homedir()}/.opencli`}/clis/`;
 
 export function coerceAndValidateArgs(cmdArgs: Arg[], kwargs: CommandArgs): CommandArgs {
   const result: CommandArgs = { ...kwargs };

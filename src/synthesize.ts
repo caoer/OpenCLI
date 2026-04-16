@@ -121,7 +121,7 @@ export function renderSynthesizeSummary(result: SynthesizeResult): string {
 
 export function resolveExploreDir(target: string): string {
   if (fs.existsSync(target)) return target;
-  const candidate = path.join('.opencli', 'explore', target);
+  const candidate = path.join(process.env.OPENCLI_HOME || '.opencli', 'explore', target);
   if (fs.existsSync(candidate)) return candidate;
   throw new Error(`Explore directory not found: ${target}`);
 }
