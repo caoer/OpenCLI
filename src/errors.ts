@@ -14,7 +14,7 @@
  *   2   Argument / usage error          (ArgumentError)
  *  66   No input / empty result         (EmptyResultError)
  *  69   Service unavailable             (BrowserConnectError, AdapterLoadError)
- *  75   Temporary failure, retry later  (TimeoutError)   EX_TEMPFAIL
+ *  75   Temporary failure, retry later  (TimeoutError, RateLimitError)   EX_TEMPFAIL
  *  77   Permission denied / auth needed (AuthRequiredError)
  *  78   Configuration error             (ConfigError)
  * 130   Interrupted by Ctrl-C           (set by tui.ts SIGINT handler)
@@ -109,6 +109,21 @@ export class TimeoutError extends CliError {
   }
 }
 
+export class RateLimitError extends CliError {
+  readonly retry_after?: number;
+  constructor(message?: string, retry_after?: number) {
+    super(
+      'RATE_LIMIT',
+      message ?? 'Rate limit hit — try again later',
+      retry_after
+        ? `Retry after ${new Date(retry_after * 1000).toISOString()}`
+        : 'Wait 15 minutes before retrying',
+      EXIT_CODES.TEMPFAIL,
+    );
+    this.retry_after = retry_after;
+  }
+}
+
 export class ArgumentError extends CliError {
   constructor(message: string, hint?: string) {
     super('ARGUMENT', message, hint, EXIT_CODES.USAGE_ERROR);
@@ -155,6 +170,7 @@ export interface ErrorEnvelope {
     exitCode: number;
     stack?: string;
     cause?: string;
+    retry_after?: number;
   };
 }
 
@@ -179,6 +195,9 @@ function serializeCause(cause: unknown): string {
 export function toEnvelope(err: unknown): ErrorEnvelope {
   const cause = err instanceof Error && err.cause ? serializeCause(err.cause) : undefined;
   if (err instanceof CliError) {
+    const retryAfter = err instanceof RateLimitError && err.retry_after !== undefined
+      ? { retry_after: err.retry_after }
+      : undefined;
     return {
       ok: false,
       error: {
@@ -187,6 +206,7 @@ export function toEnvelope(err: unknown): ErrorEnvelope {
         ...(err.hint ? { help: err.hint } : {}),
         exitCode: err.exitCode,
         ...(cause ? { cause } : {}),
+        ...(retryAfter ?? {}),
       },
     };
   }

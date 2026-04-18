@@ -10,6 +10,7 @@ import {
   ArgumentError,
   EmptyResultError,
   SelectorError,
+  RateLimitError,
   toEnvelope,
 } from './errors.js';
 
@@ -25,6 +26,7 @@ describe('Error type hierarchy', () => {
       new ArgumentError('test'),
       new EmptyResultError('test/cmd'),
       new SelectorError('.btn'),
+      new RateLimitError(),
     ];
 
     for (const err of errors) {
@@ -77,6 +79,23 @@ describe('Error type hierarchy', () => {
     const err = new BrowserConnectError('Cannot connect');
     expect(err.code).toBe('BROWSER_CONNECT');
   });
+
+  it('RateLimitError has correct code, exitCode, and default hint', () => {
+    const err = new RateLimitError();
+    expect(err.code).toBe('RATE_LIMIT');
+    expect(err.exitCode).toBe(75);
+    expect(err.message).toContain('Rate limit hit');
+    expect(err.hint).toContain('15 minutes');
+    expect(err.retry_after).toBeUndefined();
+  });
+
+  it('RateLimitError preserves retry_after and builds ISO hint', () => {
+    const retryAfter = 1_750_000_000; // unix epoch seconds
+    const err = new RateLimitError('throttled', retryAfter);
+    expect(err.retry_after).toBe(retryAfter);
+    expect(err.message).toBe('throttled');
+    expect(err.hint).toContain(new Date(retryAfter * 1000).toISOString());
+  });
 });
 
 describe('toEnvelope', () => {
@@ -117,5 +136,19 @@ describe('toEnvelope', () => {
     const envelope = toEnvelope('string error');
     expect(envelope.error.code).toBe('UNKNOWN');
     expect(envelope.error.message).toBe('string error');
+  });
+
+  it('includes retry_after in envelope for RateLimitError', () => {
+    const retryAfter = 1_750_000_000;
+    const envelope = toEnvelope(new RateLimitError('throttled', retryAfter));
+    expect(envelope.error.code).toBe('RATE_LIMIT');
+    expect(envelope.error.exitCode).toBe(75);
+    expect(envelope.error.retry_after).toBe(retryAfter);
+  });
+
+  it('omits retry_after when RateLimitError has no timestamp', () => {
+    const envelope = toEnvelope(new RateLimitError());
+    expect(envelope.error.code).toBe('RATE_LIMIT');
+    expect(envelope.error).not.toHaveProperty('retry_after');
   });
 });
