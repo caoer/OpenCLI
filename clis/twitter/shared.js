@@ -61,9 +61,44 @@ export function extractQuoted(quotedResult) {
         protected: isProtected,
     };
 }
+export function extractAccountRow(item) {
+    if (!item || item.__typename !== 'User')
+        return null;
+    const core = item.core || {};
+    const legacy = item.legacy || {};
+    const followersCount = legacy.followers_count ?? legacy.normal_followers_count ?? 0;
+    return {
+        screen_name: core.screen_name || legacy.screen_name || 'unknown',
+        name: core.name || legacy.name || 'unknown',
+        bio: legacy.description || item.profile_bio?.description || '',
+        followers: followersCount,
+        followers_count: followersCount,
+        following_count: legacy.friends_count || 0,
+        verified: item.is_blue_verified || legacy.verified || false,
+        location: legacy.location || '',
+        _raw: item,
+    };
+}
+export function extractBottomCursor(instructions) {
+    let nextCursor = null;
+    for (const inst of instructions || []) {
+        for (const entry of inst.entries || []) {
+            if (entry.entryId?.startsWith('cursor-bottom-')) {
+                nextCursor = entry.content?.value || nextCursor;
+            }
+            if (entry.content?.__typename === 'TimelineTimelineCursor'
+                && entry.content?.cursorType === 'Bottom') {
+                nextCursor = entry.content.value || nextCursor;
+            }
+        }
+    }
+    return { nextCursor };
+}
 export const __test__ = {
     sanitizeQueryId,
     extractMedia,
     extractQuoted,
     pickBestVariant,
+    extractAccountRow,
+    extractBottomCursor,
 };

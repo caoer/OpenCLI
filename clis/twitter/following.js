@@ -1,5 +1,7 @@
-import { AuthRequiredError, SelectorError } from '@jackwener/opencli/errors';
+import { AuthRequiredError, RateLimitError, SelectorError } from '@jackwener/opencli/errors';
 import { cli, Strategy } from '@jackwener/opencli/registry';
+import { extractAccountRow, extractBottomCursor } from './shared.js';
+import { buildRateLimitedEnvelope, parseRetryAfter } from './rate-limit.js';
 cli({
     site: 'twitter',
     name: 'following',
@@ -10,9 +12,12 @@ cli({
     args: [
         { name: 'user', positional: true, type: 'string', required: false },
         { name: 'limit', type: 'int', default: 50 },
+        { name: 'emit-cursor', type: 'bool', default: false },
+        { name: 'cursor', type: 'string', default: null },
     ],
     columns: ['screen_name', 'name', 'bio', 'followers'],
     func: async (page, kwargs) => {
+        const emitCursor = kwargs['emit-cursor'] === true;
         let targetUser = kwargs.user;
         // If no user is specified, figure out the logged-in user's handle
         if (!targetUser) {
@@ -54,12 +59,16 @@ cli({
             return [];
         }
         let results = [];
+        let nextCursor = null;
         for (const req of requestList) {
             try {
                 // GraphQL response: { data: { user: { result: { timeline: ... } } } }
                 let instructions = req.data?.user?.result?.timeline?.timeline?.instructions;
                 if (!instructions)
                     continue;
+                const cursorInfo = extractBottomCursor(instructions);
+                if (cursorInfo.nextCursor)
+                    nextCursor = cursorInfo.nextCursor;
                 let addEntries = instructions.find((i) => i.type === 'TimelineAddEntries');
                 if (!addEntries) {
                     addEntries = instructions.find((i) => i.entries && Array.isArray(i.entries));
@@ -70,16 +79,9 @@ cli({
                     if (!entry.entryId.startsWith('user-'))
                         continue;
                     const item = entry.content?.itemContent?.user_results?.result;
-                    if (!item || item.__typename !== 'User')
-                        continue;
-                    const core = item.core || {};
-                    const legacy = item.legacy || {};
-                    results.push({
-                        screen_name: core.screen_name || legacy.screen_name || 'unknown',
-                        name: core.name || legacy.name || 'unknown',
-                        bio: legacy.description || item.profile_bio?.description || '',
-                        followers: legacy.followers_count || legacy.normal_followers_count || 0
-                    });
+                    const row = extractAccountRow(item);
+                    if (row)
+                        results.push(row);
                 }
             }
             catch (e) {
@@ -90,6 +92,17 @@ cli({
         const unique = new Map();
         results.forEach(r => unique.set(r.screen_name, r));
         const deduplicatedResults = Array.from(unique.values());
-        return deduplicatedResults.slice(0, kwargs.limit);
+        if (deduplicatedResults.length === 0 && requestList.some(r => r?.status === 429 || r?.error === 429)) {
+            throw new RateLimitError('Twitter rate limit hit while fetching following', parseRetryAfter(429));
+        }
+        const rows = deduplicatedResults.slice(0, kwargs.limit);
+        if (emitCursor) {
+            const rateLimited = requestList.some(r => r?.status === 429 || r?.error === 429);
+            if (rateLimited) {
+                return buildRateLimitedEnvelope(rows, nextCursor, parseRetryAfter(429));
+            }
+            return { rows, next_cursor: nextCursor };
+        }
+        return rows;
     }
 });

@@ -1,6 +1,7 @@
-import { AuthRequiredError, CommandExecutionError } from '@jackwener/opencli/errors';
+import { AuthRequiredError, CommandExecutionError, RateLimitError } from '@jackwener/opencli/errors';
 import { cli, Strategy } from '@jackwener/opencli/registry';
 import { resolveTwitterQueryId } from './shared.js';
+import { parseRetryAfter } from './rate-limit.js';
 const USER_BY_SCREEN_NAME_QUERY_ID = 'qRednkZG-rn1P6b48NINmQ';
 cli({
     site: 'twitter',
@@ -69,7 +70,8 @@ cli({
           + '&features=' + encodeURIComponent(features);
 
         const resp = await fetch(url, {headers, credentials: 'include'});
-        if (!resp.ok) return {error: 'HTTP ' + resp.status, hint: 'User may not exist or queryId expired'};
+        if (resp.status === 429) return {error: 'HTTP 429', status: 429, hint: 'Rate limit hit'};
+        if (!resp.ok) return {error: 'HTTP ' + resp.status, status: resp.status, hint: 'User may not exist or queryId expired'};
         const d = await resp.json();
 
         const result = d.data?.user?.result;
@@ -85,17 +87,24 @@ cli({
           location: legacy.location || '',
           url: expandedUrl,
           followers: legacy.followers_count || 0,
+          followers_count: legacy.followers_count || 0,
           following: legacy.friends_count || 0,
+          following_count: legacy.friends_count || 0,
           tweets: legacy.statuses_count || 0,
+          tweets_count: legacy.statuses_count || 0,
           likes: legacy.favourites_count || 0,
+          likes_count: legacy.favourites_count || 0,
           verified: result.is_blue_verified || legacy.verified || false,
           created_at: legacy.created_at || '',
+          _raw: result,
         }];
       }
     `);
         if (result?.error) {
             if (String(result.error).includes('No ct0 cookie'))
                 throw new AuthRequiredError('x.com', result.error);
+            if (result.status === 429)
+                throw new RateLimitError(`Twitter rate limit hit while fetching profile @${username}`, parseRetryAfter(429));
             throw new CommandExecutionError(result.error + (result.hint ? ` (${result.hint})` : ''));
         }
         return result || [];
