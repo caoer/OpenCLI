@@ -154,6 +154,8 @@ cli({
     args: [
         { name: 'username', type: 'string', positional: true, help: 'Twitter screen name (without @). Defaults to logged-in user.' },
         { name: 'limit', type: 'int', default: 20 },
+        { name: 'emit-cursor', type: 'bool', default: false },
+        { name: 'cursor', type: 'string', default: null },
     ],
     columns: ['author', 'name', 'text', 'likes', 'url'],
     func: async (page, kwargs) => {
@@ -196,10 +198,13 @@ cli({
         if (!userId) {
             throw new CommandExecutionError(`Could not find user @${username}`);
         }
+        const emitCursor = kwargs['emit-cursor'] === true;
         const allTweets = [];
         const seen = new Set();
-        let cursor = null;
-        for (let i = 0; i < 5 && allTweets.length < limit; i++) {
+        let cursor = kwargs.cursor || null;
+        let nextCursor = cursor;
+        let exhausted = false;
+        for (let i = 0; (emitCursor || i < 5) && allTweets.length < limit; i++) {
             const fetchCount = Math.min(100, limit - allTweets.length + 10);
             const apiUrl = buildLikesUrl(likesQueryId, userId, fetchCount, cursor);
             const data = await page.evaluate(`async () => {
@@ -211,13 +216,21 @@ cli({
                     throw new CommandExecutionError(`HTTP ${data.error}: Failed to fetch likes. queryId may have expired.`);
                 break;
             }
-            const { tweets, nextCursor } = parseLikes(data, seen);
-            allTweets.push(...tweets);
-            if (!nextCursor || nextCursor === cursor)
+            const parsed = parseLikes(data, seen);
+            allTweets.push(...parsed.tweets);
+            if (!parsed.nextCursor || parsed.nextCursor === cursor) {
+                exhausted = true;
+                nextCursor = null;
                 break;
-            cursor = nextCursor;
+            }
+            cursor = parsed.nextCursor;
+            nextCursor = parsed.nextCursor;
         }
-        return allTweets.slice(0, limit);
+        const rows = allTweets.slice(0, limit);
+        if (emitCursor) {
+            return { rows, next_cursor: exhausted ? null : nextCursor };
+        }
+        return rows;
     },
 });
 export { extractLikedTweet, parseLikes };

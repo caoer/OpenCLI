@@ -117,6 +117,8 @@ cli({
     browser: true,
     args: [
         { name: 'limit', type: 'int', default: 20 },
+        { name: 'emit-cursor', type: 'bool', default: false },
+        { name: 'cursor', type: 'string', default: null },
     ],
     columns: ['author', 'text', 'likes', 'retweets', 'bookmarks', 'url'],
     func: async (page, kwargs) => {
@@ -158,10 +160,13 @@ cli({
             'X-Twitter-Auth-Type': 'OAuth2Session',
             'X-Twitter-Active-User': 'yes',
         });
+        const emitCursor = kwargs['emit-cursor'] === true;
         const allTweets = [];
         const seen = new Set();
-        let cursor = null;
-        for (let i = 0; i < 5 && allTweets.length < limit; i++) {
+        let cursor = kwargs.cursor || null;
+        let nextCursor = cursor;
+        let exhausted = false;
+        for (let i = 0; (emitCursor || i < 5) && allTweets.length < limit; i++) {
             const fetchCount = Math.min(100, limit - allTweets.length + 10);
             const apiUrl = buildBookmarksUrl(fetchCount, cursor).replace(BOOKMARKS_QUERY_ID, queryId);
             const data = await page.evaluate(`async () => {
@@ -173,12 +178,20 @@ cli({
                     throw new CommandExecutionError(`HTTP ${data.error}: Failed to fetch bookmarks. queryId may have expired.`);
                 break;
             }
-            const { tweets, nextCursor } = parseBookmarks(data, seen);
-            allTweets.push(...tweets);
-            if (!nextCursor || nextCursor === cursor)
+            const parsed = parseBookmarks(data, seen);
+            allTweets.push(...parsed.tweets);
+            if (!parsed.nextCursor || parsed.nextCursor === cursor) {
+                exhausted = true;
+                nextCursor = null;
                 break;
-            cursor = nextCursor;
+            }
+            cursor = parsed.nextCursor;
+            nextCursor = parsed.nextCursor;
         }
-        return allTweets.slice(0, limit);
+        const rows = allTweets.slice(0, limit);
+        if (emitCursor) {
+            return { rows, next_cursor: exhausted ? null : nextCursor };
+        }
+        return rows;
     },
 });
