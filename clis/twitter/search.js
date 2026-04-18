@@ -1,5 +1,6 @@
 import { CommandExecutionError } from '@jackwener/opencli/errors';
 import { cli, Strategy } from '@jackwener/opencli/registry';
+import { extractMedia, extractQuoted } from './shared.js';
 /**
  * Trigger Twitter search SPA navigation with fallback strategies.
  *
@@ -149,14 +150,29 @@ cli({
                     seen.add(tweet.rest_id);
                     // Twitter moved screen_name from legacy to core
                     const tweetUser = tweet.core?.user_results?.result;
+                    const legacy = tweet.legacy || {};
+                    const viewsCount = tweet.views?.count;
+                    const rawResult = entry.content?.itemContent?.tweet_results?.result;
                     results.push({
                         id: tweet.rest_id,
                         author: tweetUser?.core?.screen_name || tweetUser?.legacy?.screen_name || 'unknown',
-                        text: tweet.note_tweet?.note_tweet_results?.result?.text || tweet.legacy?.full_text || '',
-                        created_at: tweet.legacy?.created_at || '',
-                        likes: tweet.legacy?.favorite_count || 0,
-                        views: tweet.views?.count || '0',
-                        url: `https://x.com/i/status/${tweet.rest_id}`
+                        name: tweetUser?.legacy?.name || tweetUser?.core?.name || '',
+                        text: tweet.note_tweet?.note_tweet_results?.result?.text || legacy.full_text || '',
+                        created_at: legacy.created_at || '',
+                        likes: legacy.favorite_count || 0,
+                        retweets: legacy.retweet_count || 0,
+                        replies: legacy.reply_count || 0,
+                        views: viewsCount != null ? Number(viewsCount) : 0,
+                        url: `https://x.com/i/status/${tweet.rest_id}`,
+                        bookmarks: legacy.bookmark_count || 0,
+                        lang: legacy.lang || null,
+                        in_reply_to_tweet_id: legacy.in_reply_to_status_id_str || null,
+                        conversation_id: legacy.conversation_id_str || tweet.rest_id,
+                        hashtags: (legacy.entities?.hashtags || []).map(h => h.text),
+                        mentions: (legacy.entities?.user_mentions || []).map(m => m.screen_name),
+                        media: extractMedia(tweet.extended_entities?.media || legacy.entities?.media || []),
+                        quoted: extractQuoted(tweet.quoted_status_result?.result),
+                        _raw: rawResult,
                     });
                 }
             }

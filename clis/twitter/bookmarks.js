@@ -1,5 +1,6 @@
 import { cli, Strategy } from '@jackwener/opencli/registry';
 import { AuthRequiredError, CommandExecutionError } from '@jackwener/opencli/errors';
+import { extractMedia, extractQuoted } from './shared.js';
 const BEARER_TOKEN = 'AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA';
 const BOOKMARKS_QUERY_ID = 'Fy0QMy4q_aZCpkO0PnyLYw';
 const FEATURES = {
@@ -63,6 +64,16 @@ function extractBookmarkTweet(result, seen) {
         bookmarks: legacy.bookmark_count || 0,
         created_at: legacy.created_at || '',
         url: `https://x.com/${screenName}/status/${tw.rest_id}`,
+        replies: legacy.reply_count || 0,
+        views: tw.views?.count ? Number(tw.views.count) : 0,
+        lang: legacy.lang || null,
+        in_reply_to_tweet_id: legacy.in_reply_to_status_id_str || null,
+        conversation_id: legacy.conversation_id_str || tw.rest_id,
+        hashtags: (legacy.entities?.hashtags || []).map(h => h.text),
+        mentions: (legacy.entities?.user_mentions || []).map(m => m.screen_name),
+        media: extractMedia(tw.extended_entities?.media || legacy.entities?.media || []),
+        quoted: extractQuoted(tw.quoted_status_result?.result),
+        _raw: result,
     };
 }
 function parseBookmarks(data, seen) {

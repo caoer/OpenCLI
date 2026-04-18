@@ -1,6 +1,6 @@
 import { AuthRequiredError, CommandExecutionError } from '@jackwener/opencli/errors';
 import { cli, Strategy } from '@jackwener/opencli/registry';
-import { resolveTwitterQueryId } from './shared.js';
+import { resolveTwitterQueryId, extractMedia, extractQuoted } from './shared.js';
 // ── Twitter GraphQL constants ──────────────────────────────────────────
 const BEARER_TOKEN = 'AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA';
 const HOME_TIMELINE_QUERY_ID = 'c-CzHF1LboFilMpsx4ZCrQ';
@@ -78,6 +78,7 @@ function extractTweet(result, seen) {
     return {
         id: tw.rest_id,
         author: screenName,
+        name: u?.legacy?.name || u?.core?.name || '',
         text: noteText || l.full_text || '',
         likes: l.favorite_count || 0,
         retweets: l.retweet_count || 0,
@@ -85,6 +86,15 @@ function extractTweet(result, seen) {
         views,
         created_at: l.created_at || '',
         url: `https://x.com/${screenName}/status/${tw.rest_id}`,
+        bookmarks: l.bookmark_count || 0,
+        lang: l.lang || null,
+        in_reply_to_tweet_id: l.in_reply_to_status_id_str || null,
+        conversation_id: l.conversation_id_str || tw.rest_id,
+        hashtags: (l.entities?.hashtags || []).map(h => h.text),
+        mentions: (l.entities?.user_mentions || []).map(m => m.screen_name),
+        media: extractMedia(tw.extended_entities?.media || l.entities?.media || []),
+        quoted: extractQuoted(tw.quoted_status_result?.result),
+        _raw: result,
     };
 }
 function parseHomeTimeline(data, seen) {

@@ -66,17 +66,16 @@ describe('twitter search command', () => {
             ]),
         };
         const result = await command.func(page, { query: 'from:alice', filter: 'top', limit: 5 });
-        expect(result).toEqual([
-            {
-                id: '1',
-                author: 'alice',
-                text: 'hello world',
-                created_at: 'Thu Mar 26 10:30:00 +0000 2026',
-                likes: 7,
-                views: '12',
-                url: 'https://x.com/i/status/1',
-            },
-        ]);
+        expect(result).toHaveLength(1);
+        expect(result[0]).toMatchObject({
+            id: '1',
+            author: 'alice',
+            text: 'hello world',
+            created_at: 'Thu Mar 26 10:30:00 +0000 2026',
+            likes: 7,
+            views: 12,
+            url: 'https://x.com/i/status/1',
+        });
         expect(page.installInterceptor).toHaveBeenCalledWith('SearchTimeline');
         expect(evaluate).toHaveBeenCalledTimes(4);
     });
@@ -194,17 +193,16 @@ describe('twitter search command', () => {
             ]),
         };
         const result = await command.func(page, { query: 'test fallback', filter: 'top', limit: 5 });
-        expect(result).toEqual([
-            {
-                id: '99',
-                author: 'bob',
-                text: 'fallback works',
-                created_at: 'Wed Apr 02 12:00:00 +0000 2026',
-                likes: 3,
-                views: '5',
-                url: 'https://x.com/i/status/99',
-            },
-        ]);
+        expect(result).toHaveLength(1);
+        expect(result[0]).toMatchObject({
+            id: '99',
+            author: 'bob',
+            text: 'fallback works',
+            created_at: 'Wed Apr 02 12:00:00 +0000 2026',
+            likes: 3,
+            views: 5,
+            url: 'https://x.com/i/status/99',
+        });
         // 6 evaluate calls: 2x pushState + 2x pathname check + 1x fallback + 1x pathname check
         expect(evaluate).toHaveBeenCalledTimes(6);
         expect(page.autoScroll).toHaveBeenCalled();

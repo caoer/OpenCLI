@@ -1,6 +1,6 @@
 import { cli, Strategy } from '@jackwener/opencli/registry';
 import { AuthRequiredError, CommandExecutionError } from '@jackwener/opencli/errors';
-import { resolveTwitterQueryId, sanitizeQueryId } from './shared.js';
+import { resolveTwitterQueryId, sanitizeQueryId, extractMedia, extractQuoted } from './shared.js';
 const BEARER_TOKEN = 'AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA';
 const LIKES_QUERY_ID = 'RozQdCp4CilQzrcuU0NY5w';
 const USER_BY_SCREEN_NAME_QUERY_ID = 'qRednkZG-rn1P6b48NINmQ';
@@ -99,6 +99,17 @@ function extractLikedTweet(result, seen) {
         retweets: legacy.retweet_count || 0,
         created_at: legacy.created_at || '',
         url: `https://x.com/${screenName}/status/${tw.rest_id}`,
+        replies: legacy.reply_count || 0,
+        views: tw.views?.count ? Number(tw.views.count) : 0,
+        bookmarks: legacy.bookmark_count || 0,
+        lang: legacy.lang || null,
+        in_reply_to_tweet_id: legacy.in_reply_to_status_id_str || null,
+        conversation_id: legacy.conversation_id_str || tw.rest_id,
+        hashtags: (legacy.entities?.hashtags || []).map(h => h.text),
+        mentions: (legacy.entities?.user_mentions || []).map(m => m.screen_name),
+        media: extractMedia(tw.extended_entities?.media || legacy.entities?.media || []),
+        quoted: extractQuoted(tw.quoted_status_result?.result),
+        _raw: result,
     };
 }
 function parseLikes(data, seen) {
@@ -209,9 +220,11 @@ cli({
         return allTweets.slice(0, limit);
     },
 });
+export { extractLikedTweet, parseLikes };
 export const __test__ = {
     sanitizeQueryId,
     buildLikesUrl,
     buildUserByScreenNameUrl,
     parseLikes,
+    extractLikedTweet,
 };

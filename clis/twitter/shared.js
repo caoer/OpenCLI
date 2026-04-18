@@ -30,6 +30,40 @@ export async function resolveTwitterQueryId(page, operationName, fallbackId) {
   }`);
     return sanitizeQueryId(resolved, fallbackId);
 }
+export function pickBestVariant(variants) {
+    const mp4s = (variants || []).filter(v => v.content_type === 'video/mp4' && typeof v.bitrate === 'number');
+    if (!mp4s.length)
+        return variants?.[0]?.url;
+    return mp4s.reduce((a, b) => (a.bitrate > b.bitrate ? a : b)).url;
+}
+export function extractMedia(mediaArr) {
+    return (mediaArr || []).map(m => ({
+        type: m.type,
+        url: m.media_url_https || m.media_url,
+        video: m.video_info ? {
+            duration_ms: m.video_info.duration_millis,
+            best_variant: pickBestVariant(m.video_info.variants || [])
+        } : undefined,
+    }));
+}
+export function extractQuoted(quotedResult) {
+    if (!quotedResult)
+        return null;
+    const legacy = quotedResult.legacy || {};
+    const user = quotedResult.core?.user_results?.result;
+    const isProtected = user?.legacy?.protected === true;
+    return {
+        tweet_id: quotedResult.rest_id,
+        author: user?.legacy?.screen_name || user?.core?.screen_name || 'unknown',
+        text: isProtected
+            ? null
+            : (legacy.full_text || quotedResult.note_tweet?.note_tweet_results?.result?.text || ''),
+        protected: isProtected,
+    };
+}
 export const __test__ = {
     sanitizeQueryId,
+    extractMedia,
+    extractQuoted,
+    pickBestVariant,
 };
