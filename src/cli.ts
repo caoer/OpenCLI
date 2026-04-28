@@ -29,8 +29,9 @@ const CLI_FILE = fileURLToPath(import.meta.url);
 
 /** Create a browser page for browser commands. Uses a dedicated browser workspace for session persistence. */
 async function getBrowserPage(): Promise<import('./types.js').IPage> {
-  const { BrowserBridge } = await import('./browser/index.js');
-  const bridge = new BrowserBridge();
+  const { BrowserBridge, CDPBridge } = await import('./browser/index.js');
+  const Factory = process.env.OPENCLI_CDP_ENDPOINT ? CDPBridge : BrowserBridge;
+  const bridge = new Factory();
   return bridge.connect({ timeout: 30, workspace: 'browser:default' });
 }
 
