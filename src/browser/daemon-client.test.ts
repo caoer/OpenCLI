@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   fetchDaemonStatus,
   getDaemonHealth,
+  isRemoteDaemon,
   requestDaemonShutdown,
 } from './daemon-client.js';
 
@@ -39,6 +40,17 @@ describe('daemon-client', () => {
         headers: expect.objectContaining({ 'X-OpenCLI': '1' }),
       }),
     );
+  });
+
+  it('OPENCLI_DAEMON_HOST sends requests to that host', async () => {
+    vi.stubEnv('OPENCLI_DAEMON_HOST', '172.22.0.120');
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValue({ ok: true } as Response);
+
+    expect(isRemoteDaemon()).toBe(true);
+    await requestDaemonShutdown();
+    expect(fetchMock).toHaveBeenCalledWith('http://172.22.0.120:19825/shutdown', expect.anything());
+    vi.unstubAllEnvs();
   });
 
   it('fetchDaemonStatus returns null on network failure', async () => {

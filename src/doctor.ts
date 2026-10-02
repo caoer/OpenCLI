@@ -5,9 +5,8 @@
  */
 
 import { styleText } from 'node:util';
-import { DEFAULT_DAEMON_PORT } from './constants.js';
 import { BrowserBridge } from './browser/index.js';
-import { getDaemonHealth, listSessions } from './browser/daemon-client.js';
+import { daemonAddress, getDaemonHealth, isRemoteDaemon, listSessions } from './browser/daemon-client.js';
 import { getErrorMessage } from './errors.js';
 import { getRuntimeLabel } from './runtime-detect.js';
 import { getCachedLatestExtensionVersion } from './update-check.js';
@@ -125,7 +124,9 @@ export async function runBrowserDoctor(opts: DoctorOptions = {}): Promise<Doctor
       'This usually means the daemon crashed or exited right after serving the live probe.',
     );
   } else if (!daemonRunning) {
-    issues.push('Daemon is not running. It should start automatically when you run an opencli browser command.');
+    issues.push(isRemoteDaemon()
+      ? `No daemon answers at ${daemonAddress()} (OPENCLI_DAEMON_HOST). It runs on that machine and is never started from here.`
+      : 'Daemon is not running. It should start automatically when you run an opencli browser command.');
   }
   if (extensionFlaky) {
     issues.push(
@@ -219,7 +220,7 @@ export function renderBrowserDoctorReport(report: DoctorReport): string {
     : report.daemonRunning ? styleText('green', '[OK]') : styleText('red', '[MISSING]');
   const daemonLabel = report.daemonFlaky
     ? 'unstable (running during live check, then stopped)'
-    : report.daemonRunning ? `running on port ${DEFAULT_DAEMON_PORT}` + (report.daemonVersion ? ` (v${report.daemonVersion})` : '') : 'not running';
+    : report.daemonRunning ? `running on ${daemonAddress()}` + (report.daemonVersion ? ` (v${report.daemonVersion})` : '') : 'not running';
   lines.push(`${daemonIcon} Daemon: ${daemonLabel}`);
 
   // Extension status

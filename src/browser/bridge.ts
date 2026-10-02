@@ -9,7 +9,7 @@ import * as fs from 'node:fs';
 import type { IPage } from '../types.js';
 import type { IBrowserFactory } from '../runtime.js';
 import { Page } from './page.js';
-import { getDaemonHealth, requestDaemonShutdown } from './daemon-client.js';
+import { daemonAddress, getDaemonHealth, isRemoteDaemon, requestDaemonShutdown, type DaemonHealth } from './daemon-client.js';
 import { DEFAULT_DAEMON_PORT } from '../constants.js';
 import { BrowserConnectError } from '../errors.js';
 import { PKG_VERSION } from '../version.js';
@@ -66,6 +66,8 @@ export class BrowserBridge implements IBrowserFactory {
 
     // Fast path: everything ready
     if (health.state === 'ready') return;
+
+    if (isRemoteDaemon()) return this._awaitRemoteDaemon(health, timeoutMs);
 
     // Daemon running but no extension
     if (health.state === 'no-extension') {
@@ -156,6 +158,28 @@ export class BrowserBridge implements IBrowserFactory {
       'Failed to start opencli daemon',
       `Try running manually:\n  node ${daemonPath}\nMake sure port ${DEFAULT_DAEMON_PORT} is available.`,
       'daemon-not-running',
+    );
+  }
+
+  /**
+   * OPENCLI_DAEMON_HOST: the daemon and its extension run on that machine.
+   * Wait for its extension; never stop, replace or spawn a daemon from here.
+   */
+  private async _awaitRemoteDaemon(health: DaemonHealth, timeoutMs: number): Promise<void> {
+    const where = daemonAddress();
+    if (health.state === 'stopped') {
+      throw new BrowserConnectError(
+        `No opencli daemon answers at ${where}`,
+        'OPENCLI_DAEMON_HOST names a daemon on another machine, which runs it; it is never started from here.\n' +
+        `  Check that the machine is up and ${where} is reachable, or unset OPENCLI_DAEMON_HOST for a local browser.`,
+        'daemon-not-running',
+      );
+    }
+    if (await this._pollUntilReady(timeoutMs)) return;
+    throw new BrowserConnectError(
+      `Browser Bridge extension not connected to the daemon at ${where}`,
+      'The daemon answers, but no Chrome extension on that machine is connected to it.',
+      'extension-not-connected',
     );
   }
 

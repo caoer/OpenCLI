@@ -10,6 +10,8 @@ const { mockGetDaemonHealth, mockListSessions, mockConnect, mockClose } = vi.hoi
 vi.mock('./browser/daemon-client.js', () => ({
   getDaemonHealth: mockGetDaemonHealth,
   listSessions: mockListSessions,
+  isRemoteDaemon: () => false,
+  daemonAddress: () => '127.0.0.1:19825',
 }));
 
 vi.mock('./browser/index.js', () => ({
@@ -36,7 +38,7 @@ describe('doctor report rendering', () => {
       issues: [],
     }));
 
-    expect(text).toContain('[OK] Daemon: running on port 19825');
+    expect(text).toContain('[OK] Daemon: running on 127.0.0.1:19825');
     expect(text).toContain('[OK] Extension: connected (v1.6.8)');
     expect(text).toContain('Everything looks good!');
   });
@@ -60,7 +62,7 @@ describe('doctor report rendering', () => {
       issues: ['Daemon is running but the Chrome extension is not connected.'],
     }));
 
-    expect(text).toContain('[OK] Daemon: running on port 19825');
+    expect(text).toContain('[OK] Daemon: running on 127.0.0.1:19825');
     expect(text).toContain('[MISSING] Extension: not connected');
   });
 

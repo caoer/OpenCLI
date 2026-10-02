@@ -95,7 +95,9 @@ function effectiveNoProxyEntries(env: NodeJS.ProcessEnv): NoProxyEntry[] {
   const raw = readEnv(env, 'no_proxy', 'NO_PROXY');
   const entries = splitNoProxy(raw).map(parseNoProxyEntry);
   const seen = new Set(entries.map((entry) => `${entry.host}:${entry.port ?? ''}`));
-  for (const rawEntry of LOOPBACK_NO_PROXY_ENTRIES) {
+  // The daemon is a control channel, never proxied — a remote one (OPENCLI_DAEMON_HOST) included.
+  const daemonHost = env.OPENCLI_DAEMON_HOST?.trim();
+  for (const rawEntry of daemonHost ? [...LOOPBACK_NO_PROXY_ENTRIES, daemonHost] : LOOPBACK_NO_PROXY_ENTRIES) {
     const entry = parseNoProxyEntry(rawEntry);
     const key = `${entry.host}:${entry.port ?? ''}`;
     if (seen.has(key)) continue;

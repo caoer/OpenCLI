@@ -10,8 +10,27 @@ import { sleep } from '../utils.js';
 import { classifyBrowserError } from './errors.js';
 
 const DAEMON_PORT = parseInt(process.env.OPENCLI_DAEMON_PORT ?? String(DEFAULT_DAEMON_PORT), 10);
-const DAEMON_URL = `http://127.0.0.1:${DAEMON_PORT}`;
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
 const OPENCLI_HEADERS = { 'X-OpenCLI': '1' };
+
+/**
+ * The daemon's host: OPENCLI_DAEMON_HOST names a daemon on another machine
+ * (a VM whose browser carries the extension); unset, this machine's own.
+ */
+export function daemonHost(): string {
+  return process.env.OPENCLI_DAEMON_HOST?.trim() || '127.0.0.1';
+}
+
+/** A daemon on another machine is that machine's to run: never spawned or stopped from here. */
+export function isRemoteDaemon(): boolean {
+  return !LOOPBACK_HOSTS.has(daemonHost());
+}
+
+/** host:port of the daemon this CLI talks to. */
+export function daemonAddress(): string {
+  const host = daemonHost();
+  return `${host.includes(':') ? `[${host}]` : host}:${DAEMON_PORT}`;
+}
 
 let _idCounter = 0;
 
@@ -79,7 +98,7 @@ async function requestDaemon(pathname: string, init?: RequestInit & { timeout?: 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
   try {
-    return await fetch(`${DAEMON_URL}${pathname}`, {
+    return await fetch(`http://${daemonAddress()}${pathname}`, {
       ...rest,
       headers: { ...OPENCLI_HEADERS, ...headers },
       signal: controller.signal,
