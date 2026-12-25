@@ -14706,20 +14706,6 @@
         "default": 50,
         "required": false,
         "help": ""
-      },
-      {
-        "name": "emit-cursor",
-        "type": "bool",
-        "default": false,
-        "required": false,
-        "help": ""
-      },
-      {
-        "name": "cursor",
-        "type": "string",
-        "default": null,
-        "required": false,
-        "help": ""
       }
     ],
     "columns": [
@@ -14728,6 +14714,7 @@
       "bio",
       "followers"
     ],
+    "timeout": 600,
     "type": "js",
     "modulePath": "twitter/followers.js",
     "sourceFile": "twitter/followers.js",
@@ -14754,20 +14741,6 @@
         "default": 50,
         "required": false,
         "help": ""
-      },
-      {
-        "name": "emit-cursor",
-        "type": "bool",
-        "default": false,
-        "required": false,
-        "help": ""
-      },
-      {
-        "name": "cursor",
-        "type": "string",
-        "default": null,
-        "required": false,
-        "help": ""
       }
     ],
     "columns": [
@@ -14776,6 +14749,7 @@
       "bio",
       "followers"
     ],
+    "timeout": 600,
     "type": "js",
     "modulePath": "twitter/following.js",
     "sourceFile": "twitter/following.js",
