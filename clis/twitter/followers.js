@@ -7,7 +7,7 @@ cli({
     domain: 'x.com',
     strategy: Strategy.INTERCEPT,
     browser: true,
-    timeoutSeconds: 600,
+    timeoutSeconds: 3600,
     args: [
         { name: 'user', positional: true, type: 'string', required: false },
         { name: 'limit', type: 'int', default: 50 },

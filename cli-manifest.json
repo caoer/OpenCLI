@@ -14714,7 +14714,7 @@
       "bio",
       "followers"
     ],
-    "timeout": 600,
+    "timeout": 3600,
     "type": "js",
     "modulePath": "twitter/followers.js",
     "sourceFile": "twitter/followers.js",
@@ -14749,7 +14749,7 @@
       "bio",
       "followers"
     ],
-    "timeout": 600,
+    "timeout": 3600,
     "type": "js",
     "modulePath": "twitter/following.js",
     "sourceFile": "twitter/following.js",
